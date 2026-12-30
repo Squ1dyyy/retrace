@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from retrace.analyzer.naming import singularize, to_snake_case
+from retrace.codegen.naming import singularize, to_snake_case
 from retrace.models import ExchangeRecord, ParamSpec
 
 _INT_RE = re.compile(r"^\d+$")

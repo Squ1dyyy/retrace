@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from retrace.analyzer.naming import make_env_var_name, to_snake_case
+from retrace.codegen.naming import make_env_var_name, to_snake_case
 from retrace.config import EXCLUDED_CLIENT_HEADERS
 from retrace.models import HeaderTemplateSpec, SecretParamSpec
 

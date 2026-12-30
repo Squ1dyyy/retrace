@@ -11,7 +11,7 @@ from retrace.analyzer.clustering import EndpointCluster, cluster_exchanges
 from retrace.analyzer.filters import filter_exchanges
 from retrace.analyzer.schema_infer import SchemaCompiler, infer_from_samples
 from retrace.analyzer.secrets import mask_headers
-from retrace.analyzer.naming import (
+from retrace.codegen.naming import (
     make_client_class_name,
     make_endpoint_method_name,
     to_pascal_case,

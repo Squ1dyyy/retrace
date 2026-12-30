@@ -1,0 +1,39 @@
+"""Auto-generated Pydantic v2 models by Retrace.
+
+Session ID: {{ spec.session_id }}
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+{% for model in spec.models %}
+
+
+class {{ model.name }}(BaseModel):
+{%- if model.needs_populate_by_name %}
+    model_config = ConfigDict(populate_by_name=True)
+{%- endif %}
+{%- if not model.fields %}
+{%- if not model.needs_populate_by_name %}
+    pass
+{%- endif %}
+{%- else %}
+{%- for field in model.fields %}
+{%- if field.alias is not none %}
+{%- if field.required %}
+    {{ field.py_name }}: {{ field.type_expr }} = Field(alias={{ field.alias | pyrepr }})
+{%- else %}
+    {{ field.py_name }}: {{ field.type_expr }} = Field(default=None, alias={{ field.alias | pyrepr }})
+{%- endif %}
+{%- else %}
+{%- if field.required %}
+    {{ field.py_name }}: {{ field.type_expr }}
+{%- else %}
+    {{ field.py_name }}: {{ field.type_expr }} = None
+{%- endif %}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}

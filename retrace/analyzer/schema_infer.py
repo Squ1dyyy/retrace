@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from retrace.analyzer.naming import singularize, to_pascal_case, to_snake_case
+from retrace.codegen.naming import singularize, to_pascal_case, to_snake_case
 from retrace.models import FieldSpec, ModelSpec
 
 

@@ -1,0 +1,238 @@
+"""Auto-generated async curl_cffi client by Retrace.
+
+Session ID: {{ spec.session_id }}
+Base URL: {{ spec.base_url }}
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Self
+
+from curl_cffi.requests import AsyncSession, Headers
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+{%- if not single_file and imported_model_names %}
+
+try:
+    from .models import (
+{%- for model_name in imported_model_names %}
+        {{ model_name }},
+{%- endfor %}
+    )
+except ImportError:
+    from models import (
+{%- for model_name in imported_model_names %}
+        {{ model_name }},
+{%- endfor %}
+    )
+{%- endif %}
+{%- if single_file %}
+{% for model in spec.models %}
+
+
+class {{ model.name }}(BaseModel):
+{%- if model.needs_populate_by_name %}
+    model_config = ConfigDict(populate_by_name=True)
+{%- endif %}
+{%- if not model.fields %}
+{%- if not model.needs_populate_by_name %}
+    pass
+{%- endif %}
+{%- else %}
+{%- for field in model.fields %}
+{%- if field.alias is not none %}
+{%- if field.required %}
+    {{ field.py_name }}: {{ field.type_expr }} = Field(alias={{ field.alias | pyrepr }})
+{%- else %}
+    {{ field.py_name }}: {{ field.type_expr }} = Field(default=None, alias={{ field.alias | pyrepr }})
+{%- endif %}
+{%- else %}
+{%- if field.required %}
+    {{ field.py_name }}: {{ field.type_expr }}
+{%- else %}
+    {{ field.py_name }}: {{ field.type_expr }} = None
+{%- endif %}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+
+
+class {{ spec.client_class_name }}:
+    """Async HTTP client generated from captured traffic."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str = {{ spec.base_url | pyrepr }},
+        impersonate: str = {{ spec.impersonate | pyrepr }},
+        timeout: float = 30.0,
+        proxy: str | None = None,
+{%- for secret in spec.secrets %}
+        {{ secret.param_name }}: str | None = None,
+{%- endfor %}
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.impersonate = impersonate
+        self.timeout = timeout
+        self.proxy = proxy
+{%- for secret in spec.secrets %}
+        self.{{ secret.param_name }} = {{ secret.param_name }} or os.environ.get({{ secret.env_var | pyrepr }})
+{%- endfor %}
+        self._session: AsyncSession | None = None
+
+    async def __aenter__(self) -> Self:
+        proxies = {"http": self.proxy, "https": self.proxy} if self.proxy else None
+        self._session = AsyncSession(
+            impersonate=self.impersonate,
+            timeout=self.timeout,
+            proxies=proxies,
+        )
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        await self.close()
+
+    async def close(self) -> None:
+        if self._session is not None:
+            await self._session.close()
+            self._session = None
+
+    def _get_session(self) -> AsyncSession:
+        if self._session is None:
+            proxies = {"http": self.proxy, "https": self.proxy} if self.proxy else None
+            self._session = AsyncSession(
+                impersonate=self.impersonate,
+                timeout=self.timeout,
+                proxies=proxies,
+            )
+        return self._session
+
+    def _build_headers(
+        self,
+        template: list[tuple[str, str | None, str | None, str | None]],
+        extra: dict[str, str] | None = None,
+    ) -> Headers:
+        pairs: list[tuple[str, str]] = []
+        for name, literal_val, secret_attr, secret_prefix in template:
+            if secret_attr is not None:
+                secret_val = getattr(self, secret_attr, None)
+                if not secret_val:
+                    continue
+                if secret_prefix and not secret_val.startswith(secret_prefix):
+                    value = f"{secret_prefix}{secret_val}"
+                else:
+                    value = secret_val
+                pairs.append((name, value))
+            elif literal_val is not None:
+                pairs.append((name, literal_val))
+
+        if extra:
+            override_lower = {k.lower() for k in extra}
+            pairs = [(k, v) for k, v in pairs if k.lower() not in override_lower]
+            for k, v in extra.items():
+                pairs.append((k, v))
+
+        return Headers(pairs)
+{% for ep in spec.endpoints %}
+
+    async def {{ ep.method_name }}(
+        self,
+{%- for p in ep.path_params %}
+        {{ p.py_name }}: {{ p.type_expr }},
+{%- endfor %}
+{%- for q in ep.query_params if q.required %}
+        {{ q.py_name }}: {{ q.type_expr }},
+{%- endfor %}
+{%- if ep.request_body_model %}
+{%- if ep.request_body_is_list %}
+        payload: list[{{ ep.request_body_model }}] | list[dict[str, Any]],
+{%- else %}
+        payload: {{ ep.request_body_model }} | dict[str, Any],
+{%- endif %}
+{%- elif ep.has_raw_json_body %}
+        payload: Any,
+{%- endif %}
+{%- for q in ep.query_params if not q.required %}
+        {{ q.py_name }}: {{ q.type_expr }} = None,
+{%- endfor %}
+        headers: dict[str, str] | None = None,
+    ) -> {{ ep.response_type_expr }}:
+        """{{ ep.method }} {{ ep.path_template }}"""
+        session = self._get_session()
+{%- if ep.path_params %}
+        path = f{{ ep.path_template | pyrepr }}
+{%- else %}
+        path = {{ ep.path_template | pyrepr }}
+{%- endif %}
+        url = f"{self.base_url}{path}"
+        header_template: list[tuple[str, str | None, str | None, str | None]] = [
+{%- for h in ep.headers %}
+            ({{ h.name | pyrepr }}, {{ h.value | pyrepr }}, {{ h.secret_param | pyrepr }}, {{ h.secret_prefix | pyrepr }}),
+{%- endfor %}
+        ]
+        req_headers = self._build_headers(header_template, extra=headers)
+{%- if ep.query_params %}
+        params: list[tuple[str, str]] = []
+{%- for q in ep.query_params %}
+{%- if q.required %}
+{%- if q.is_multi %}
+        for item in {{ q.py_name }}:
+            params.append(({{ q.name | pyrepr }}, str(item)))
+{%- else %}
+        params.append(({{ q.name | pyrepr }}, str({{ q.py_name }})))
+{%- endif %}
+{%- else %}
+        if {{ q.py_name }} is not None:
+{%- if q.is_multi %}
+            for item in {{ q.py_name }}:
+                params.append(({{ q.name | pyrepr }}, str(item)))
+{%- else %}
+            params.append(({{ q.name | pyrepr }}, str({{ q.py_name }})))
+{%- endif %}
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+{%- if ep.request_body_model %}
+{%- if ep.request_body_is_list %}
+        json_body = [
+            item.model_dump(by_alias=True, exclude_none=True)
+            if isinstance(item, BaseModel)
+            else item
+            for item in payload
+        ]
+{%- else %}
+        json_body = (
+            payload.model_dump(by_alias=True, exclude_none=True)
+            if isinstance(payload, BaseModel)
+            else payload
+        )
+{%- endif %}
+{%- elif ep.has_raw_json_body %}
+        json_body = payload
+{%- endif %}
+        response = await session.request(
+            {{ ep.method | pyrepr }},
+            url,
+{%- if ep.query_params %}
+            params=params or None,
+{%- endif %}
+            headers=req_headers,
+{%- if ep.request_body_model or ep.has_raw_json_body %}
+            json=json_body,
+{%- endif %}
+        )
+        response.raise_for_status()
+{%- if ep.response_model and ep.response_is_list %}
+        return TypeAdapter(list[{{ ep.response_model }}]).validate_python(response.json())
+{%- elif ep.response_model %}
+        return {{ ep.response_model }}.model_validate(response.json())
+{%- elif ep.response_is_json %}
+        return response.json()
+{%- elif ep.response_type_expr == "None" %}
+        return None
+{%- else %}
+        return response.text
+{%- endif %}
+{%- endfor %}
