@@ -168,10 +168,10 @@ def _serialize_model_result(result: Any) -> str | None:
     if result is None:
         return None
     if isinstance(result, BaseModel):
-        return json.dumps(result.model_dump(by_alias=True), ensure_ascii=False)
+        return json.dumps(result.model_dump(by_alias=True, exclude_unset=True), ensure_ascii=False)
     if isinstance(result, list):
         serialized = [
-            item.model_dump(by_alias=True)
+            item.model_dump(by_alias=True, exclude_unset=True)
             if isinstance(item, BaseModel)
             else item
             for item in result

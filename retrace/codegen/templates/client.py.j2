@@ -13,18 +13,11 @@ from curl_cffi.requests import AsyncSession, Headers
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 {%- if not single_file and imported_model_names %}
 
-try:
-    from .models import (
+from .models import (
 {%- for model_name in imported_model_names %}
-        {{ model_name }},
+    {{ model_name }},
 {%- endfor %}
-    )
-except ImportError:
-    from models import (
-{%- for model_name in imported_model_names %}
-        {{ model_name }},
-{%- endfor %}
-    )
+)
 {%- endif %}
 {%- if single_file %}
 {% for model in spec.models %}

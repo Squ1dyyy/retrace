@@ -104,6 +104,15 @@ def generate_client(
 
     written_files: list[Path] = []
     if not single_file:
+        init_path = target_dir / "__init__.py"
+        init_src = (
+            f'"""Auto-generated Retrace client package."""\n\n'
+            f"from .client import {spec.client_class_name}\n\n"
+            f'__all__ = ["{spec.client_class_name}"]\n'
+        )
+        init_path.write_text(init_src, encoding="utf-8")
+        written_files.append(init_path)
+
         models_tpl = env.get_template("models.py.j2")
         models_src = models_tpl.render(spec=spec)
         models_path = target_dir / "models.py"
