@@ -84,3 +84,41 @@ def test_root_array_empty_lists_and_empty_objects() -> None:
     assert fields["alwaysEmpty"].type_expr == "list[Any]"
     assert fields["extra"].type_expr == "EdgeResponseExtra"
     assert edge_built.models[0].fields == []
+
+
+def test_dynamic_map_detection_collapses_id_and_slug_maps_but_keeps_structs() -> None:
+    sample = {
+        "articleRefs": {
+            "101": {"id": 101, "title": "First", "score": 10},
+            "202": {"id": 202, "title": "Second"},
+        },
+        "hubRefs": {
+            "python": {"id": "1", "alias": "python", "title": "Python"},
+            "rust": {"id": "2", "alias": "rust", "title": "Rust"},
+            "go": {"id": "3", "alias": "go", "title": "Go", "isProfiled": True},
+        },
+        "details": {
+            "author": {"id": 1, "alias": "alice"},
+            "statistics": {"views": 100, "score": 5},
+            "meta": {"published": "2026-01-01", "lang": "ru"},
+        },
+    }
+
+    built = SchemaCompiler().compile(infer_from_samples([sample]), "FeedResponse")
+    root = built.models[-1]
+    fields = {f.json_name: f for f in root.fields}
+
+    assert fields["articleRefs"].type_expr == "dict[str, FeedResponseArticleRef]"
+    assert fields["hubRefs"].type_expr == "dict[str, FeedResponseHubRef]"
+    assert fields["details"].type_expr == "FeedResponseDetails"
+
+    article_model = next(m for m in built.models if m.name == "FeedResponseArticleRef")
+    article_fields = {f.json_name: f for f in article_model.fields}
+    assert article_fields["id"].required is True
+    assert article_fields["score"].required is False
+    assert article_fields["score"].type_expr == "int | None"
+
+    hub_model = next(m for m in built.models if m.name == "FeedResponseHubRef")
+    hub_fields = {f.json_name: f for f in hub_model.fields}
+    assert hub_fields["isProfiled"].required is False
+    assert hub_fields["isProfiled"].type_expr == "bool | None"

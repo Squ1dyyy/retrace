@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from retrace.codegen.naming import singularize, to_pascal_case, to_snake_case
 from retrace.models import FieldSpec, ModelSpec
+
+_DYNAMIC_KEY_RE = re.compile(
+    r"^(?:\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{16,})$"
+)
 
 
 class InferredType:
@@ -323,6 +328,11 @@ class SchemaCompiler:
         if isinstance(t, PrimitiveType):
             return t.kind
         if isinstance(t, ObjectType):
+            if _is_dynamic_map(t):
+                merged_val = _merge_map_values(t)
+                val_hint = _singular_model_hint(name_hint)
+                val_expr = self._compile_type(merged_val, val_hint, f"{source_path}{{*}}")
+                return f"dict[str, {val_expr}]"
             return self._compile_object(t, name_hint, source_path)
         if isinstance(t, ListType):
             if isinstance(t.element, UnknownType):
@@ -359,9 +369,59 @@ def _singular_model_hint(name_hint: str) -> str:
     return f"{name_hint}Item"
 
 
-def _split_pascal(name: str) -> list[str]:
-    import re
+def _is_dynamic_map(obj: ObjectType) -> bool:
+    if len(obj.fields) < 2:
+        return False
 
+    if all(_DYNAMIC_KEY_RE.match(k) for k in obj.fields):
+        return True
+
+    if len(obj.fields) < 3:
+        return False
+
+    child_key_sets: list[set[str]] = []
+    for acc in obj.fields.values():
+        inner = _unwrap_optional_object(acc.inferred_type)
+        if inner is None or len(inner.fields) < 2:
+            return False
+        child_key_sets.append(set(inner.fields.keys()))
+
+    ref_keys = child_key_sets[0]
+    similarities = [
+        len(ref_keys & ks) / len(ref_keys | ks) for ks in child_key_sets[1:] if (ref_keys | ks)
+    ]
+    return bool(similarities) and (sum(similarities) / len(similarities)) >= 0.6
+
+
+def _unwrap_optional_object(t: InferredType) -> ObjectType | None:
+    if isinstance(t, ObjectType):
+        return t
+    if isinstance(t, UnionType):
+        non_null = [opt for opt in t.options if not isinstance(opt, NullType)]
+        if len(non_null) == 1 and isinstance(non_null[0], ObjectType):
+            return non_null[0]
+    return None
+
+
+def _merge_map_values(obj: ObjectType) -> InferredType:
+    iter_accs = iter(obj.fields.values())
+    first = next(iter_accs)
+    merged = (
+        merge_types(first.inferred_type, NullType())
+        if first.has_null and not isinstance(first.inferred_type, NullType)
+        else first.inferred_type
+    )
+    for acc in iter_accs:
+        val_type = (
+            merge_types(acc.inferred_type, NullType())
+            if acc.has_null and not isinstance(acc.inferred_type, NullType)
+            else acc.inferred_type
+        )
+        merged = merge_types(merged, val_type)
+    return merged
+
+
+def _split_pascal(name: str) -> list[str]:
     return re.findall(r"[A-Z][a-z0-9]*|[a-z0-9]+", name)
 
 
