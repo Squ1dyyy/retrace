@@ -111,15 +111,17 @@ async def replay_exchange_raw(
 
 def _extract_path_param_values(endpoint: EndpointIR, actual_path: str) -> dict[str, Any]:
     """Extract path parameter values from an actual path matching endpoint.path_template."""
+    normalized_template = endpoint.path_template.rstrip("/") or "/"
+    normalized_actual = actual_path.rstrip("/") or "/"
     pattern_parts: list[str] = []
-    for seg in endpoint.path_template.split("/"):
+    for seg in normalized_template.split("/"):
         if seg.startswith("{") and seg.endswith("}"):
             param_name = seg[1:-1]
             pattern_parts.append(f"(?P<{param_name}>[^/]+)")
         else:
             pattern_parts.append(re.escape(seg))
     regex = re.compile("^" + "/".join(pattern_parts) + "$")
-    match = regex.match(actual_path)
+    match = regex.match(normalized_actual)
     if not match:
         raise ReplayError(
             f"Path '{actual_path}' does not match template '{endpoint.path_template}'."
